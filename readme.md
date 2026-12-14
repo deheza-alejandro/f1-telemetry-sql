@@ -142,7 +142,20 @@ Se deberá poder obtener la siguiente información:
 
 > 📌 **Nota:** Este proyecto fue desarrollado originalmente en **Noviembre de 2023**.
 
-Al trabajar con volúmenes de datos grandes (tabla maestra de ~1 GB), cualquier fallo a mitad de una migración puede dejar la base de datos en un estado corrupto o inconsistente, impidiendo volver a correr el script. Para resolver esto ambos scripts limpian (respetando las restricciones de claves foráneas) los objetos (tablas, store procedures, vistas, funciones, indices, esquemas) de forma previa para permitir ejecuciones sin colisiones.
+Cada script elimina previamente los objetos que crea: `script_creacion_inicial.sql` elimina sus tablas, stored procedures y el esquema `TP`, mientras que `script_creacion_bi.sql` elimina sus tablas, vistas, funciones e índices. El orden de ejecución esperado es transaccional → BI: primero `script_creacion_inicial.sql` y después `script_creacion_bi.sql`. De este modo, el pipeline completo puede reejecutarse en ese orden sin colisiones con objetos preexistentes.
+
+## Ejecución
+
+### Datos
+
+El repositorio incluye `gd_esquema.Maestra.Table.7z` (24 MB comprimido; aproximadamente 1 GB al descomprimirse), que contiene los datos originales entregados para el proyecto. Antes de ejecutar los scripts de creación, hay que descomprimirlo y cargar su contenido en SQL Server para disponer de la tabla `gd_esquema.Maestra` en la base `GD1C2022`.
+
+### Pasos
+
+1. Crear la base de datos `GD1C2022` en SQL Server (ambos scripts comienzan con `USE GD1C2022`).
+2. Descomprimir el archivo de datos y crear `gd_esquema.Maestra`.
+3. Ejecutar [`script_creacion_inicial.sql`](script_creacion_inicial.sql) para crear el esquema `TP`, el modelo transaccional y migrar los datos.
+4. Ejecutar [`script_creacion_bi.sql`](script_creacion_bi.sql) para crear el modelo BI sobre el modelo transaccional.
 
 ## Modelo de datos
 
