@@ -29,13 +29,13 @@ flowchart LR
 
 <br>
 
-# Modelo de Datos Transaccional
+## Modelo de Datos Transaccional
 
 Todas las columnas creadas para las nuevas tablas deberán respetar los mismos tipos de datos de las columnas existentes en la tabla principal. A su vez se podrá crear nuevas columnas, claves e identificadores. Pero nunca se podrá inventar información, por ejemplo crear un auto o una medición de telemetría que nunca existió.
 
-## Funcionalidades que debe soportar el Modelo de Datos transaccional:
+### Funcionalidades que debe soportar el Modelo de Datos transaccional:
 
-### 1. Registro de telemetría 
+#### 1. Registro de telemetría 
 
 Esta funcionalidad procesará y registrará la telemetría obtenida por los sensores que se encuentran instalados en cada uno de los autos: 
 - Motor 
@@ -88,7 +88,7 @@ Además, la telemetría contiene información de cada uno de los componentes al 
 
 Estos componentes pueden ser cambiados para cada auto de una carrera a otra y dentro de una misma carrera en el caso de los neumáticos. Sobre cada componente específico se debe tener guardado en el sistema además la información propia del mismo. 
 
-### 2. Registro de Paradas en Box
+#### 2. Registro de Paradas en Box
 
 Esta funcionalidad registrará las paradas en la zona de Box realizadas por cada auto dentro de la carrera. En cada carrera, un auto puede parar una o más veces para realizar un cambio de neumáticos. Por cada parada realizada por un auto dentro de la carrera se registra la siguiente información: 
  
@@ -98,7 +98,7 @@ Esta funcionalidad registrará las paradas en la zona de Box realizadas por cada
     - Neumático anterior: Correspondiente al neumático que se saca
     - Neumático nuevo: Correspondiente al neumático por el cual se reemplaza el anterior.
 
-### 3. Registro de Incidentes 
+#### 3. Registro de Incidentes 
 
 Esta funcionalidad registrará los incidentes dentro de la carrera. Por cada incidente se registra la siguiente información: 
 
@@ -118,7 +118,7 @@ Esta funcionalidad registrará los incidentes dentro de la carrera. Por cada inc
 
 <br>
 
-# Modelo de Inteligencia de Negocios (BI) 
+## Modelo de Inteligencia de Negocios (BI) 
 
 Todas las columnas creadas para las nuevas tablas deberán respetar los mismos tipos de datos de las columnas existentes en la tabla principal. A su vez se podrán crear nuevas columnas, claves e identificadores.
 
@@ -138,26 +138,26 @@ Se deberá poder obtener la siguiente información:
 
 <br>
 
-# Resolucion
+## Resolucion
 
 > 📌 **Nota:** Este proyecto fue desarrollado originalmente en **Noviembre de 2023**.
 
 Cada script elimina previamente los objetos que crea: `script_creacion_inicial.sql` elimina sus tablas, stored procedures y el esquema `TP`, mientras que `script_creacion_bi.sql` elimina sus tablas, vistas, funciones e índices. El orden de ejecución esperado es transaccional → BI: primero `script_creacion_inicial.sql` y después `script_creacion_bi.sql`. De este modo, el pipeline completo puede reejecutarse en ese orden sin colisiones con objetos preexistentes.
 
-## Ejecución
+### Ejecución
 
-### Datos
+#### Datos
 
 El repositorio incluye `gd_esquema.Maestra.Table.7z` (24 MB comprimido; aproximadamente 1 GB al descomprimirse), que contiene los datos originales entregados para el proyecto. Antes de ejecutar los scripts de creación, hay que descomprimirlo y cargar su contenido en SQL Server para disponer de la tabla `gd_esquema.Maestra` en la base `GD1C2022`.
 
-### Pasos
+#### Pasos
 
 1. Crear la base de datos `GD1C2022` en SQL Server (ambos scripts comienzan con `USE GD1C2022`).
 2. Descomprimir el archivo de datos y crear `gd_esquema.Maestra`.
 3. Ejecutar [`script_creacion_inicial.sql`](script_creacion_inicial.sql) para crear el esquema `TP`, el modelo transaccional y migrar los datos.
 4. Ejecutar [`script_creacion_bi.sql`](script_creacion_bi.sql) para crear el modelo BI sobre el modelo transaccional.
 
-## Modelo de datos
+### Modelo de datos
 
 ![DER del modelo de datos transaccional](images/der-modelo-relacional.png)
 
@@ -168,7 +168,7 @@ El repositorio incluye `gd_esquema.Maestra.Table.7z` (24 MB comprimido; aproxima
 
 [Script de creacion inicial](script_creacion_inicial.sql)
 
-## Modelo de BI
+### Modelo de BI
 
 ![DER del modelo de BI](images/der-bi.png)
 
