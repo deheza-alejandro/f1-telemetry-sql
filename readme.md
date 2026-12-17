@@ -6,7 +6,8 @@
 
 Para este proyecto se provee un script (gd_esquema.Maestra.Table.7z) que permite crear un esquema sobre una base de datos en el motor SQL Server. Este incluye una única tabla, llamada maestra.
 
-> 📌 **Nota sobre los datos:** gd_esquema.Maestra.Table.7z posee un tamaño aproximado de 1 GB al descomprimirse.
+> [!NOTE]
+> gd_esquema.Maestra.Table.7z posee un tamaño aproximado de 1 GB al descomprimirse.
 
 ## Objetivos
 
@@ -41,8 +42,8 @@ Esta funcionalidad procesará y registrará la telemetría obtenida por los sens
 - Motor 
 - Neumáticos 
 - Frenos 
-- Caja de cambios 
- 
+- Caja de cambios
+
 Los datos se registrarán cada cierta frecuencia de distancia recorrida por el auto y serán transmitidos al sistema. Este se encargará, de levantar dicha información y registrarla en las bases de datos del nuevo sistema.
 
 La siguiente es la información que se registrará en cada medición de cada auto: 
@@ -56,7 +57,7 @@ La siguiente es la información que se registrará en cada medición de cada aut
 - Tiempo de Vuelta: Tiempo transcurrido para el auto desde el inicio de la vuelta en la que se encuentra el mismo, hasta el momento de la medición. Este tiempo se resetea al cambiar de vuelta. Medido en segundos. 
 - Posición: posición (dentro de la carrera) en la que se encuentra el auto al momento de la medición
 - Velocidad: Velocidad del auto al momento de la medición en km/h
-- Combustible: Cantidad de combustible actual en el auto en litros 
+- Combustible: Cantidad de combustible actual en el auto en litros
 
 Además, la telemetría contiene información de cada uno de los componentes al momento de la medición: 
 
@@ -91,7 +92,7 @@ Estos componentes pueden ser cambiados para cada auto de una carrera a otra y de
 #### 2. Registro de Paradas en Box
 
 Esta funcionalidad registrará las paradas en la zona de Box realizadas por cada auto dentro de la carrera. En cada carrera, un auto puede parar una o más veces para realizar un cambio de neumáticos. Por cada parada realizada por un auto dentro de la carrera se registra la siguiente información: 
- 
+
 - Nro. De vuelta: nro de vuelta de la carrera en que el auto realizó la parada 
 - Tiempo de parada: tiempo que tardó en la parada 
 - Cambio de Neumáticos: por cada uno de los 4 neumáticos del auto se registra:
@@ -140,7 +141,8 @@ Se deberá poder obtener la siguiente información:
 
 ## Resolucion
 
-> 📌 **Nota:** Este proyecto fue desarrollado originalmente en **Noviembre de 2023**.
+> [!NOTE]
+> Este proyecto fue desarrollado originalmente en **Noviembre de 2023**.
 
 Cada script elimina previamente los objetos que crea: `script_creacion_inicial.sql` elimina sus tablas, stored procedures y el esquema `TP`, mientras que `script_creacion_bi.sql` elimina sus tablas, vistas, funciones e índices. El orden de ejecución esperado es transaccional → BI: primero `script_creacion_inicial.sql` y después `script_creacion_bi.sql`. De este modo, el pipeline completo puede reejecutarse en ese orden sin colisiones con objetos preexistentes.
 
