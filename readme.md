@@ -1,181 +1,336 @@
-# 🏁 Telemetria Formula 1 - Modelado Relacional y Dimensional 
+<div align="center"> <!-- rumdl-disable-line first-line-heading -->
 
-👋 El propósito de este proyecto es simular un software de Fórmula 1, el cual recopila telemetría generada por los sensores de los autos de distintas escuderías.
+# Telemetría Fórmula 1 — Modelado relacional y dimensional
 
-![imagen-f1](images/f1.png)
+Pipeline en SQL que normaliza telemetría desnormalizada (generada por sensores de autos de formula 1) en un
+modelo relacional, que luego transforma los datos en un modelo dimensional en estrella.
 
-Para este proyecto se provee un script (gd_esquema.Maestra.Table.7z) que permite crear un esquema sobre una base de datos en el motor SQL Server. Este incluye una única tabla, llamada maestra.
+![SQL](https://img.shields.io/badge/SQL-02569B?style=flat&logo=database&logoColor=white)
 
-> [!NOTE]
-> gd_esquema.Maestra.Table.7z posee un tamaño aproximado de 1 GB al descomprimirse.
+[Resultados](#resultados) • [Modelo de datos](#modelo-de-datos) • [Modelo BI](#modelo-bi)
 
-## Objetivos
+![Banner](images/f1-banner.png)
+
+</div>
+
+## Resumen
+
+Proyecto académico finalizado en noviembre de 2023 a partir de datos de
+2022 (GD1C2022). La telemetría se almacenaba en una única tabla,
+`gd_esquema.Maestra`, de **108 columnas**: sin claves primarias
+ni foráneas, con varios atributos repetidos en cada medición.
+
+El repositorio contiene:
+
+- [`script_creacion_inicial.sql`](script_creacion_inicial.sql), que crea el
+  esquema `TP`, el modelo de datos transaccional normalizado y migra los datos
+  de la tabla `Maestra` con un stored procedure por tabla.
+- [`script_creacion_bi.sql`](script_creacion_bi.sql), que implementa el modelo
+  de inteligencia de negocios en estrella sobre el modelo transaccional:
+  dimensiones, hechos, índices, funciones y vistas de
+  indicadores.
+- [`gd_esquema.Maestra.sql`](gd_esquema.Maestra.sql), el DDL de la tabla origen.
+- `gd_esquema.Maestra.Table.7z`, los datos originales comprimidos.
 
 ```mermaid
 flowchart LR
-    A[Tabla Maestra] -->|script_creacion_inicial.sql| B[Nuevo Modelo de Datos Transaccional]
-    B -->|script_creacion_bi.sql| C[Modelo de BI]
+    A[gd_esquema.Maestra] -->|script_creacion_inicial.sql| B[Modelo transaccional]
+    B -->|script_creacion_bi.sql| C[Modelo BI en estrella]
+    C --> D[9 vistas de indicadores]
 ```
 
-- Analizar los datos contenidos en la tabla maestra
-- Confeccionar un nuevo modelo de datos transaccional (ver `Detalles del Modelo de Datos Transaccional`).
-- Desarrollar un script en T-SQL para SQL Server que realice la creación del nuevo modelo de datos transaccional y la migración de los datos de la tabla maestra al nuevo modelo. 
-- Desarrollar otro script en el cual se implemente un modelo de inteligencia de negocios que permita obtener información para un tablero de control (ver `Detalles del Modelo de Inteligencia de Negocios (BI)`). Este script tambien debe migrar los datos del nuevo sistema transaccional a dicho modelo de datos.
-- Considerar la performance a la hora de realizar consultas SQL.
+## Resultados
 
-<br>
+- **25 tablas transaccionales** en el esquema `TP`
+- **25 stored procedures de migración**, uno por tabla, ejecutados
+  en orden por un procedimiento orquestador que el propio script elimina al
+  terminar.
+- **11 tablas BI**: 8 dimensiones y 3 hechos.
+- **6 índices** sobre las tablas transaccionales de estado y medición, creados
+  antes de la carga de `BI_FACT_medicion`, la más pesada del pipeline.
+- **6 funciones y 9 vistas** que encapsulan la lógica de los indicadores
+  pedidos; el script BI termina listando el resultado de las 9 vistas.
+- Las tablas `estado_*` relacionan cada medición con la instancia concreta del
+  componente instalada en ese momento, por lo que es posible reconstruir la
+  configuración de un monoplaza —motor, caja, neumáticos y frenos— en cualquier
+  vuelta y sector de una carrera.
 
-<details>
-<summary>Detalles del Modelo de Datos Transaccional</summary>
-
-<br>
-
-## Modelo de Datos Transaccional
-
-Todas las columnas creadas para las nuevas tablas deberán respetar los mismos tipos de datos de las columnas existentes en la tabla principal. A su vez se podrá crear nuevas columnas, claves e identificadores. Pero nunca se podrá inventar información, por ejemplo crear un auto o una medición de telemetría que nunca existió.
-
-### Funcionalidades que debe soportar el Modelo de Datos transaccional:
-
-#### 1. Registro de telemetría 
-
-Esta funcionalidad procesará y registrará la telemetría obtenida por los sensores que se encuentran instalados en cada uno de los autos: 
-- Motor 
-- Neumáticos 
-- Frenos 
-- Caja de cambios
-
-Los datos se registrarán cada cierta frecuencia de distancia recorrida por el auto y serán transmitidos al sistema. Este se encargará, de levantar dicha información y registrarla en las bases de datos del nuevo sistema.
-
-La siguiente es la información que se registrará en cada medición de cada auto: 
-
-- Auto: Nro. de auto al que pertenece la medición. Cada escudería cuenta con 2 autos para competir y cada uno de dichos autos tiene asignado un piloto.
-- Carrera: A qué carrera corresponde la medición. Las carreras de F1 se llevan a cabo a lo largo del año, cada una en un circuito especifico. (Se entiende por circuito a la pista donde se lleva a cabo la carrera) Los circuitos están divididos en sectores.
-- Nro. De vuelta: a que vuelta dentro de la carrera corresponde la medición. Cada carrera está compuesta por una cantidad finita de vueltas.
-- Sector: Sector del circuito en el cual se realizó la medición.
-- Distancia Carrera: distancia actual recorrida por el auto para dicha carrera al momento de realizar la medición. Medida en metros. 
-- Distancia Vuelta: distancia actual recorrida por el auto para dicha vuelta al momento de realizar la medición. Medida en metros. 
-- Tiempo de Vuelta: Tiempo transcurrido para el auto desde el inicio de la vuelta en la que se encuentra el mismo, hasta el momento de la medición. Este tiempo se resetea al cambiar de vuelta. Medido en segundos. 
-- Posición: posición (dentro de la carrera) en la que se encuentra el auto al momento de la medición
-- Velocidad: Velocidad del auto al momento de la medición en km/h
-- Combustible: Cantidad de combustible actual en el auto en litros
-
-Además, la telemetría contiene información de cada uno de los componentes al momento de la medición: 
-
-- Motor
-    - Motor: Motor especifico que está puesto el auto en ese momento 
-    - Potencia: Potencia del motor registrada en ese momento 
-    - Temperatura de Aceite: Temperatura del aceite del motor registrada en ese momento 
-    - Temperatura de Agua: Temperatura del agua del motor registrada en ese momento 
-    - RPM: revoluciones del motor registradas en ese momento 
-
-- Neumáticos. Por cada uno de los 4 neumáticos se registra: 
-    - Neumático: El neumático especifico que está utilizando el auto en ese momento. Los neumáticos pueden ser de 4 tipos distintos: duros, medios, blandos y súper blandos. 
-    - Profundidad del neumático: El tamaño en mm del neumático. Esta información se registra para analizar el desgaste del mismo. 
-    - Posición del neumático: posición en que está colocado dicho neumático en el auto (trasero, delantero/izquierdo, derecho)
-    - Presión del neumático: presión del neumático en ese momento (bares como unidad de medida) 
-    - Temperatura del neumático: Temperatura del neumático en ese momento. 
-
-- Frenos. Por cada uno de los 4 frenos se registra:
-    - Frenos: El componente de freno especifico que está utilizando el auto en ese momento.
-    - Grosor de pastilla: El tamaño en mm de la pastilla de freno al momento de la medición. Esta información se registra para analizar el desgaste de los frenos.
-    - Posición del Freno: posición en que está colocado dicho freno en el auto (trasero, delantero/izquierdo, derecho) 
-    - Temperatura del Freno: Temperatura del freno en ese momento 
-
-- Caja de Cambios
-    - Caja: El componente de caja específico que está utilizando el auto en ese momento.
-    - Temperatura de Aceite: Temperatura del aceite de la caja registrada en ese momento
-    - RPM: revoluciones registradas en ese momento 
-    - Desgaste Caja: Desgaste acumulado en % de la caja para ese momento.
-
-Estos componentes pueden ser cambiados para cada auto de una carrera a otra y dentro de una misma carrera en el caso de los neumáticos. Sobre cada componente específico se debe tener guardado en el sistema además la información propia del mismo. 
-
-#### 2. Registro de Paradas en Box
-
-Esta funcionalidad registrará las paradas en la zona de Box realizadas por cada auto dentro de la carrera. En cada carrera, un auto puede parar una o más veces para realizar un cambio de neumáticos. Por cada parada realizada por un auto dentro de la carrera se registra la siguiente información: 
-
-- Nro. De vuelta: nro de vuelta de la carrera en que el auto realizó la parada 
-- Tiempo de parada: tiempo que tardó en la parada 
-- Cambio de Neumáticos: por cada uno de los 4 neumáticos del auto se registra:
-    - Neumático anterior: Correspondiente al neumático que se saca
-    - Neumático nuevo: Correspondiente al neumático por el cual se reemplaza el anterior.
-
-#### 3. Registro de Incidentes 
-
-Esta funcionalidad registrará los incidentes dentro de la carrera. Por cada incidente se registra la siguiente información: 
-
-- Tiempo incidente: momento dentro del tiempo de carrera en que ocurre el incidente 
-- Bandera Incidente: Un incidente puede llegar a provocar una bandera amarilla o roja, que señala el comportamiento que deben tener los autos en la pista ante esta situación. 
-- Sector: Sector del circuito en el que ocurre el mismo. 
-- Autos: Autos involucrado en el incidente.
-- Tipo de Incidente: Los incidentes pueden darse por rotura de alguno de los componentes previamente descriptos o choque. Esto se registra por auto involucrado en el mismo. 
-- Nro. de Vuelta: Nro. de vuelta en que estaba cada auto involucrado.
-
-</details>
-
-<br>
-
-<details>
-<summary>Detalles del Modelo de Inteligencia de Negocios (BI)</summary>
-
-<br>
-
-## Modelo de Inteligencia de Negocios (BI) 
-
-Todas las columnas creadas para las nuevas tablas deberán respetar los mismos tipos de datos de las columnas existentes en la tabla principal. A su vez se podrán crear nuevas columnas, claves e identificadores.
-
-Se deberá poder obtener la siguiente información: 
-
-- Desgaste promedio de cada componente de cada auto por vuelta por circuito. Tener en cuenta que, para el cálculo del desgaste de los neumáticos, se toma la diferencia de mm del mismo entre la medición inicial y final de cada vuelta. Lo mismo aplica para el desgaste de frenos. Para el cálculo del desgaste del motor se toma en cuenta la perdida de potencia. 
-- Mejor tiempo de vuelta de cada escudería por circuito por año. El mejor tiempo está dado por el mínimo tiempo en que un auto logra realizar una vuelta de un circuito. 
-- Los 3 de circuitos con mayor consumo de combustible promedio. 
-- Máxima velocidad alcanzada por cada auto en cada tipo de sector de cada circuito.
-- Tiempo promedio que tardó cada escudería en las paradas por cuatrimestre.
-- Cantidad de paradas por circuito por escudería por año. 
-- Los 3 circuitos donde se consume mayor cantidad en tiempo de paradas en boxes. 
-- Los 3 circuitos más peligrosos del año, en función mayor cantidad de incidentes. 
-- Promedio de incidentes que presenta cada escudería por año en los distintos tipo de sectores.
-
-</details>
-
-<br>
-
-## Resolucion
-
-> [!NOTE]
-> Este proyecto fue desarrollado originalmente en **Noviembre de 2023**.
-
-Cada script elimina previamente los objetos que crea: `script_creacion_inicial.sql` elimina sus tablas, stored procedures y el esquema `TP`, mientras que `script_creacion_bi.sql` elimina sus tablas, vistas, funciones e índices. El orden de ejecución esperado es transaccional → BI: primero `script_creacion_inicial.sql` y después `script_creacion_bi.sql`. De este modo, el pipeline completo puede reejecutarse en ese orden sin colisiones con objetos preexistentes.
-
-### Ejecución
-
-#### Datos
-
-El repositorio incluye `gd_esquema.Maestra.Table.7z` (24 MB comprimido; aproximadamente 1 GB al descomprimirse), que contiene los datos originales entregados para el proyecto. Antes de ejecutar los scripts de creación, hay que descomprimirlo y cargar su contenido en SQL Server para disponer de la tabla `gd_esquema.Maestra` en la base `GD1C2022`.
-
-#### Pasos
-
-1. Crear la base de datos `GD1C2022` en SQL Server (ambos scripts comienzan con `USE GD1C2022`).
-2. Descomprimir el archivo de datos y crear `gd_esquema.Maestra`.
-3. Ejecutar [`script_creacion_inicial.sql`](script_creacion_inicial.sql) para crear el esquema `TP`, el modelo transaccional y migrar los datos.
-4. Ejecutar [`script_creacion_bi.sql`](script_creacion_bi.sql) para crear el modelo BI sobre el modelo transaccional.
-
-### Modelo de datos
+## Modelo de datos
 
 ![DER del modelo de datos transaccional](images/der-modelo-relacional.png)
 
-- La tabla `Maestra` almacenaba la telemetría de forma desnormalizada. Por cada medición de un auto, existían columnas para múltiples componentes en la misma fila (ej. `TELE_NEUMATICO1_NRO_SERIE` hasta `TELE_NEUMATICO4_NRO_SERIE`, lo mismo para los frenos). Por lo tanto se normalizaron los datos separando los componentes en entidades (ej. `TP.neumatico`, `TP.freno`, `TP.motor`, `TP.caja_de_cambios`), definiendo claves primarias y foráneas.
-- Para la migración de datos desde la tabla maestra se creó un Stored Procedure por cada tabla.
-- Para el modelo de datos se hizo hincapié en mantener los datos históricos de las **relaciones temporales entre entidades**, para poder reconstruir la configuración de un monoplaza en cualquier momento de la carrera o en una vuelta específica. Por ejemplo, un auto puede cambiar de motor o caja de cambios entre carreras y puede cambiar de neumáticos en una parada en boxes (dentro de una misma carrera, ademas de poder cambiarlas entre carreras). 
-- Se eliminaron las relaciones de muchos a muchos utilizando tablas intermedias (ej. `TP.parada_box`, `TP.incidente`, `TP.estado_freno`).
+*Figura 1. DER del modelo transaccional. La migración está en
+[`script_creacion_inicial.sql`](script_creacion_inicial.sql).*
 
-[Script de creacion inicial](script_creacion_inicial.sql)
+- **Normalización desde los grupos repetidos.** Las columnas
+  `TELE_NEUMATICO1_NRO_SERIE` … `TELE_NEUMATICO4_NRO_SERIE` (y lo mismo para
+  frenos, y para neumático viejo/nuevo en las paradas) se separaron en
+  entidades de componentes —`TP.neumatico`, `TP.freno`, `TP.motor`,
+  `TP.caja_de_cambios`— con claves primarias y foráneas, respetando los tipos
+  de datos de la tabla origen.
+- **Historial de componentes por medición.** Las tablas `TP.estado_de_motor`,
+  `TP.estado_de_caja_de_cambios`, `TP.estado_freno` y `TP.estado_neumatico`
+  guardan, para cada medición, qué instancia de cada componente tenía montada
+  el auto y sus valores en ese instante. Así se soportan los cambios de motor o
+  caja entre carreras y los cambios de neumáticos entre vueltas de una misma
+  carrera.
+- **Relaciones múltiples con tablas intermedias.** `TP.incidente_auto`
+  relaciona un incidente con cada auto involucrado y su tipo de incidente, y
+  `TP.cambio_neumaticos` registra, por cada parada en boxes, qué neumático
+  salió y cuál entró en cada posición.
 
-### Modelo de BI
+## Modelo BI
 
-![DER del modelo de BI](images/der-bi.png)
+![DER del modelo BI](images/der-bi.png)
 
-- Se implemento un modelo multidimensional en estrella (star). Se aislaron las entidades en dimensiones (ej. `BI_DIM_auto`, `BI_DIM_piloto`, `BI_DIM_circuito`) y se crearon tablas de hechos (`BI_FACT_medicion`, `BI_FACT_parada_box`, `BI_FACT_incidente_auto`).
-- Se crearon índices con el fin de mejorar la performance en la carga de datos de las mediciones
-- Se encapsuló la lógica del negocio en funciones y vistas (ej. `TP.BI_ranking_incidentes_x_Circuito_x_anio`) para asegurar que los reportes respondan rapido.
+*Figura 2. DER del modelo dimensional en estrella. La implementación está en
+[`script_creacion_bi.sql`](script_creacion_bi.sql).*
 
-[Script de BI](script_creacion_bi.sql)
+- **Modelo en estrella.** Las entidades del modelo transaccional se aíslan en
+  dimensiones `TP.BI_DIM_*` y la información de negocio se concentra en tres
+  tablas de hechos: mediciones agregadas por auto, vuelta y sector, paradas en
+  boxes e incidentes por auto. La dimensión de tiempo guarda año y
+  cuatrimestre, derivados de la fecha de cada carrera por la función
+  `TP.BI_obtener_cuatrimestre`.
+- **Agregaciones calculadas en la carga de la tabla de hechos de mediciones.**
+  `BI_FACT_medicion` guarda por auto, vuelta, circuito y sector la velocidad
+  máxima, el consumo de combustible del sector (máximo menos mínimo de
+  combustible), el desgaste de motor (máximo menos mínimo de potencia), de caja
+  (máximo menos mínimo de desgaste) y el desgaste promedio de frenos y
+  neumáticos (promedio de las 4 posiciones). El tipo de neumático al inicio del
+  sector se resuelve con `TP.BI_primer_tipo_neumatico` cuando un auto usa más
+  de un tipo en el mismo sector.
+- **Performance de la carga.** Antes de cargar `BI_FACT_medicion` se crean
+  índices sobre `id_medicion` en las tablas `estado_*` y sobre `id_auto` e
+  `id_sector` en `TP.medicion`.
+- **Lógica de negocio encapsulada.** Cuatro funciones alimentan cuatro de las vistas, otras dos funciones se usan en la carga del modelo.
+
+Indicadores que responden las vistas:
+
+1. Desgaste promedio de cada componente de cada auto por vuelta por circuito.
+2. Mejor tiempo de vuelta de cada escudería por circuito por año.
+3. Los 3 circuitos con mayor consumo de combustible promedio.
+4. Máxima velocidad alcanzada por cada auto en cada tipo de sector de cada
+   circuito.
+5. Tiempo promedio de paradas de cada escudería por cuatrimestre.
+6. Cantidad de paradas por circuito por escudería por año.
+7. Los 3 circuitos con mayor tiempo total en paradas en boxes.
+8. Los 3 circuitos más peligrosos del año, por cantidad de incidentes.
+9. Promedio de incidentes de cada escudería por año en los distintos tipos de
+   sector.
+
+## Anexo
+
+A modo de trazabilidad se conserva el texto de la consigna de la cátedra sobre
+la que se trabajó y cómo probar el proyecto.
+
+<details>
+<summary>Requerimientos del modelo de datos transaccional</summary>
+
+<br>
+
+**Reglas generales**
+
+Todas las columnas creadas para las nuevas tablas deberán respetar los mismos
+tipos de datos de las columnas existentes en la tabla principal. A su vez se
+podrá crear nuevas columnas, claves e identificadores. Pero nunca se podrá
+inventar información, por ejemplo crear un auto o una medición de telemetría
+que nunca existió.
+
+**Funcionalidades que debe soportar el modelo transaccional**
+
+**1. Registro de telemetría**
+
+Esta funcionalidad procesará y registrará la telemetría obtenida por los
+sensores que se encuentran instalados en cada uno de los autos:
+
+- Motor
+- Neumáticos
+- Frenos
+- Caja de cambios
+
+Los datos se registrarán cada cierta frecuencia de distancia recorrida por el
+auto y serán transmitidos al sistema. Este se encargará de levantar dicha
+información y registrarla en las bases de datos del nuevo sistema.
+
+La siguiente es la información que se registrará en cada medición de cada auto:
+
+- Auto: nro. de auto al que pertenece la medición. Cada escudería cuenta con
+  2 autos para competir y cada uno de dichos autos tiene asignado un piloto.
+- Carrera: a qué carrera corresponde la medición. Las carreras de F1 se llevan
+  a cabo a lo largo del año, cada una en un circuito específico. Se entiende
+  por circuito a la pista donde se lleva a cabo la carrera. Los circuitos
+  están divididos en sectores.
+- Nro. de vuelta: a qué vuelta dentro de la carrera corresponde la medición.
+  Cada carrera está compuesta por una cantidad finita de vueltas.
+- Sector: sector del circuito en el cual se realizó la medición.
+- Distancia carrera: distancia actual recorrida por el auto para dicha carrera
+  al momento de realizar la medición. Medida en metros.
+- Distancia vuelta: distancia actual recorrida por el auto para dicha vuelta al
+  momento de realizar la medición. Medida en metros.
+- Tiempo de vuelta: tiempo transcurrido para el auto desde el inicio de la
+  vuelta en la que se encuentra el mismo, hasta el momento de la medición. Se
+  resetea al cambiar de vuelta. Medido en segundos.
+- Posición: posición (dentro de la carrera) en la que se encuentra el auto al
+  momento de la medición.
+- Velocidad: velocidad del auto al momento de la medición en km/h.
+- Combustible: cantidad de combustible actual en el auto en litros.
+
+Además, la telemetría contiene información de cada uno de los componentes al
+momento de la medición:
+
+Motor:
+
+- Motor: motor específico que está puesto en el auto en ese momento.
+- Potencia: potencia del motor registrada en ese momento.
+- Temperatura de aceite: temperatura del aceite del motor registrada en ese
+    momento.
+- Temperatura de agua: temperatura del agua del motor registrada en ese
+    momento.
+- RPM: revoluciones del motor registradas en ese momento.
+
+Neumáticos. Por cada uno de los 4 neumáticos se registra:
+
+- Neumático: el neumático específico que está utilizando el auto en ese
+    momento. Los neumáticos pueden ser de 4 tipos distintos: duros, medios,
+    blandos y súper blandos.
+- Profundidad del neumático: el tamaño en mm del neumático. Esta
+    información se registra para analizar el desgaste del mismo.
+- Posición del neumático: posición en que está colocado dicho neumático en
+    el auto (trasero, delantero/izquierdo, derecho).
+- Presión del neumático: presión del neumático en ese momento (bares como
+    unidad de medida).
+- Temperatura del neumático: temperatura del neumático en ese momento.
+
+Frenos. Por cada uno de los 4 frenos se registra:
+
+- Frenos: el componente de freno específico que está utilizando el auto en
+    ese momento.
+- Grosor de pastilla: el tamaño en mm de la pastilla de freno al momento de
+    la medición. Esta información se registra para analizar el desgaste de
+    los frenos.
+- Posición del freno: posición en que está colocado dicho freno en el auto
+    (trasero, delantero/izquierdo, derecho).
+- Temperatura del freno: temperatura del freno en ese momento.
+
+Caja de cambios
+
+- Caja: el componente de caja específico que está utilizando el auto en ese
+    momento.
+- Temperatura de aceite: temperatura del aceite de la caja registrada en ese
+    momento.
+- RPM: revoluciones registradas en ese momento.
+- Desgaste caja: desgaste acumulado en % de la caja para ese momento.
+
+Estos componentes pueden ser cambiados para cada auto de una carrera a otra y
+dentro de una misma carrera en el caso de los neumáticos. Sobre cada componente
+específico se debe tener guardado en el sistema además la información propia
+del mismo.
+
+**2. Registro de paradas en box**
+
+Esta funcionalidad registrará las paradas en la zona de box realizadas por cada
+auto dentro de la carrera. En cada carrera, un auto puede parar una o más veces
+para realizar un cambio de neumáticos. Por cada parada realizada por un auto
+dentro de la carrera se registra la siguiente información:
+
+- Nro. de vuelta: nro. de vuelta de la carrera en que el auto realizó la parada.
+- Tiempo de parada: tiempo que tardó en la parada.
+- Cambio de neumáticos: por cada uno de los 4 neumáticos del auto se registra:
+    - Neumático anterior: correspondiente al neumático que se saca.
+    - Neumático nuevo: correspondiente al neumático por el cual se reemplaza el
+      anterior.
+
+**3. Registro de incidentes**
+
+Esta funcionalidad registrará los incidentes dentro de la carrera. Por cada
+incidente se registra la siguiente información:
+
+- Tiempo incidente: momento dentro del tiempo de carrera en que ocurre el
+  incidente.
+- Bandera incidente: un incidente puede llegar a provocar una bandera amarilla
+  o roja, que señala el comportamiento que deben tener los autos en la pista
+  ante esta situación.
+- Sector: sector del circuito en el que ocurre el mismo.
+- Autos: autos involucrados en el incidente.
+- Tipo de incidente: los incidentes pueden darse por rotura de alguno de los
+  componentes previamente descriptos o choque. Esto se registra por auto
+  involucrado en el mismo.
+- Nro. de vuelta: nro. de vuelta en que estaba cada auto involucrado.
+
+</details>
+
+<br>
+
+<details>
+<summary>Requerimientos del modelo de inteligencia de negocios (BI)</summary>
+
+<br>
+
+**Reglas generales**
+
+Todas las columnas creadas para las nuevas tablas deberán respetar los mismos
+tipos de datos de las columnas existentes en la tabla principal. A su vez se
+podrán crear nuevas columnas, claves e identificadores.
+
+Se deberá poder obtener la siguiente información:
+
+- Desgaste promedio de cada componente de cada auto por vuelta por circuito.
+  Para el cálculo del desgaste de los neumáticos se toma la diferencia de mm
+  entre la medición inicial y final de cada vuelta; lo mismo aplica para el
+  desgaste de frenos. Para el cálculo del desgaste del motor se tiene en cuenta
+  la pérdida de potencia.
+- Mejor tiempo de vuelta de cada escudería por circuito por año. El mejor
+  tiempo está dado por el mínimo tiempo en que un auto logra realizar una
+  vuelta completa de un circuito.
+- Los 3 circuitos con mayor consumo de combustible promedio.
+- Máxima velocidad alcanzada por cada auto en cada tipo de sector de cada
+  circuito.
+- Tiempo promedio que tardó cada escudería en las paradas por cuatrimestre.
+- Cantidad de paradas por circuito por escudería por año.
+- Los 3 circuitos donde se consume mayor cantidad de tiempo en paradas en
+  boxes.
+- Los 3 circuitos más peligrosos del año, en función de la mayor cantidad de
+  incidentes.
+- Promedio de incidentes que presenta cada escudería por año en los distintos
+  tipos de sectores.
+
+</details>
+
+<br>
+
+<details>
+<summary>Cómo probarlo</summary>
+
+<br>
+
+Se requiere SQL Server. Ambos scripts comienzan con `USE GD1C2022`, por lo que
+la base debe llamarse así.
+
+> [!NOTE]
+> `gd_esquema.Maestra.Table.7z` ocupa 24 MB comprimido y aproximadamente
+> 1 GB al descomprimirse.
+
+1. Crear la base de datos `GD1C2022` en SQL Server. Si el esquema
+   `gd_esquema` no existe, crearlo: el script de la tabla origen no lo crea.
+2. Ejecutar [`gd_esquema.Maestra.sql`](gd_esquema.Maestra.sql) para crear la
+   tabla `gd_esquema.Maestra` vacía.
+3. Descomprimir `gd_esquema.Maestra.Table.7z` y cargar su contenido en la
+   tabla `Maestra`.
+4. Ejecutar [`script_creacion_inicial.sql`](script_creacion_inicial.sql).
+   Crea el esquema `TP`, el modelo transaccional y migra los datos: el script
+   se autoejecuta y no requiere pasos adicionales.
+5. Ejecutar [`script_creacion_bi.sql`](script_creacion_bi.sql). Crea los
+   índices, el modelo BI, carga dimensiones y hechos, y lista el resultado de
+   las 9 vistas de indicadores al finalizar.
+
+> [!NOTE]
+> Cada script elimina primero los objetos que crea, si existen. Para una
+> ejecución limpia sobre una base ya poblada por una ejecución completa
+> anterior, eliminar antes los objetos BI o partir de una base nueva. El orden
+> de ejecución es transaccional → BI.
+
+Sin descargar los datos ni montar SQL Server, se pueden revisar los DER y los
+scripts en el propio repositorio.
+
+</details>
